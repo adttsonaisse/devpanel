@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "services": [
+    {
+      "id": "telecloud",
+      "name": "TeleCloud",
+      "category": "apps",
+      "driver": "process",
+      "description": "Personal cloud storage berbasis Telegram (FastAPI + Web UI)",
+      "port_label": "8000",
+      "workdir": "/home/adttsonaisse/Documents/Coding/telecloud",
+      "default_mode": "local",
+      "url": "http://127.0.0.1:8000",
+      "health_url": "http://127.0.0.1:8000/api/health",
+      "config_path": "/home/adttsonaisse/Documents/Coding/telecloud/.env",
+      "optional": false,
+      "include_in_start_all": true,
+      "tunnel_modes": ["tunnel"],
+      "detect_ports": [8000],
+      "modes": [
+        {
+          "id": "local",
+          "label": "Local",
+          "command": ["./start.sh", "prod"],
+          "description": "Server lokal di http://127.0.0.1:8000",
+          "url": "http://127.0.0.1:8000"
+        },
+        {
+          "id": "tunnel",
+          "label": "Tunnel (HTTPS)",
+          "command": ["./start.sh", "tunnel"],
+          "description": "Server lokal + Cloudflare Tunnel HTTPS",
+          "url": "http://127.0.0.1:8000"
+        },
+        {
+          "id": "dev",
+          "label": "Dev (Hot Reload)",
+          "command": ["./start.sh", "dev"],
+          "description": "Backend reload (8000) + Vite dev server (5173)",
+          "url": "http://127.0.0.1:5173"
+        }
+      ],
+      "log_sources": [
+        {
+          "id": "telecloud",
+          "label": "TeleCloud (App Log)",
+          "path": "~/.local/state/devpanel/logs/telecloud.log"
+        }
+      ]
+    },
+    {
+      "id": "mariadb",
+      "name": "MariaDB",
+      "category": "database",
+      "driver": "systemd",
+      "unit": "mariadb",
+      "user_unit": false,
+      "description": "Server database relasional lokal (MySQL / MariaDB)",
+      "port_label": "3306",
+      "config_path": "/etc/my.cnf",
+      "optional": false,
+      "include_in_start_all": true,
+      "log_sources": []
+    },
+    {
+      "id": "nginx",
+      "name": "Nginx",
+      "category": "web",
+      "driver": "systemd",
+      "unit": "nginx",
+      "user_unit": false,
+      "description": "Web server & reverse proxy lokal",
+      "port_label": "80",
+      "url": "http://localhost",
+      "config_path": "/etc/nginx/nginx.conf",
+      "optional": false,
+      "include_in_start_all": false,
+      "log_sources": [
+        {
+          "id": "nginx_error",
+          "label": "Nginx Error Log",
+          "path": "/var/log/nginx/error.log"
+        },
+        {
+          "id": "nginx_access",
+          "label": "Nginx Access Log",
+          "path": "/var/log/nginx/access.log"
+        },
+        {
+          "id": "nginx_site_error",
+          "label": "Nginx Site Error Log",
+          "path": "/var/log/nginx/wordpress.error.log"
+        },
+        {
+          "id": "nginx_site_access",
+          "label": "Nginx Site Access Log",
+          "path": "/var/log/nginx/wordpress.access.log"
+        }
+      ]
+    },
+    {
+      "id": "php-fpm",
+      "name": "PHP-FPM",
+      "category": "web",
+      "driver": "systemd",
+      "unit": "php-fpm",
+      "user_unit": false,
+      "description": "FastCGI Process Manager untuk aplikasi PHP",
+      "port_label": "php-fpm.sock",
+      "config_path": "/etc/php/conf.d/99-laravel-dev.ini",
+      "optional": false,
+      "include_in_start_all": false,
+      "log_sources": []
+    },
+    {
+      "id": "httpd",
+      "name": "Apache (httpd)",
+      "category": "web",
+      "driver": "systemd",
+      "unit": "httpd",
+      "user_unit": false,
+      "description": "Web server Apache opsional (port 8080)",
+      "port_label": "8080",
+      "url": "http://localhost:8080",
+      "config_path": "/etc/httpd/conf/httpd.conf",
+      "optional": true,
+      "include_in_start_all": false,
+      "log_sources": [
+        {
+          "id": "apache_global",
+          "label": "Apache Error Log",
+          "path": "/var/log/httpd/error_log"
+        },
+        {
+          "id": "apache_site_error",
+          "label": "Apache Site Error Log",
+          "path": "/var/log/httpd/wordpress_error.log"
+        }
+      ]
+    }
+  ]
+}
