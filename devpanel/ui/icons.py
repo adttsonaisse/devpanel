@@ -1,4 +1,4 @@
-"""Crisp Lucide-style SVG icon helpers for DevPanel."""
+"""Crisp vector SVG icon helpers for DevPanel."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from PyQt6.QtSvg import QSvgRenderer
 
 _UI_ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 
-# Clean 24x24 viewBox stroke icons (1.75px stroke, round caps/joins)
+# Clean 24x24 viewBox stroke icons (geometric, consistent weight, crisp at 12-20px)
 _ICON_PATHS: dict[str, str] = {
     "layers": (
         '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/>'
@@ -33,6 +33,14 @@ _ICON_PATHS: dict[str, str] = {
         '<path d="M3 5V19A9 3 0 0 0 21 19V5"/>'
         '<path d="M3 12A9 3 0 0 0 21 12"/>'
     ),
+    "database-plus": (
+        '<ellipse cx="12" cy="5" rx="9" ry="3"/>'
+        '<path d="M3 5V19A9 3 0 0 0 15 21.84"/>'
+        '<path d="M21 5V12"/>'
+        '<path d="M3 12A9 3 0 0 0 14.59 14.87"/>'
+        '<path d="M16 19h6"/>'
+        '<path d="M19 16v6"/>'
+    ),
     "play": (
         '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/>'
     ),
@@ -53,10 +61,14 @@ _ICON_PATHS: dict[str, str] = {
         '<path d="M12 5v14"/>'
         '<path d="M5 12h14"/>'
     ),
+    "x": (
+        '<path d="M18 6 6 18"/>'
+        '<path d="m6 6 12 12"/>'
+    ),
     "more": (
-        '<circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>'
-        '<circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/>'
-        '<circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/>'
+        '<circle cx="12" cy="12" r="1.45" fill="currentColor" stroke="none"/>'
+        '<circle cx="19" cy="12" r="1.45" fill="currentColor" stroke="none"/>'
+        '<circle cx="5" cy="12" r="1.45" fill="currentColor" stroke="none"/>'
     ),
     "copy": (
         '<rect width="13" height="13" x="9" y="9" rx="2" ry="2"/>'
@@ -87,6 +99,20 @@ _ICON_PATHS: dict[str, str] = {
     "chevron-down": (
         '<path d="m6 9 6 6 6-6"/>'
     ),
+    "chevron-left": (
+        '<path d="m15 18-6-6 6-6"/>'
+    ),
+    "chevron-right": (
+        '<path d="m9 18 6-6-6-6"/>'
+    ),
+    "arrow-up": (
+        '<path d="m5 12 7-7 7 7"/>'
+        '<path d="M12 19V5"/>'
+    ),
+    "arrow-down": (
+        '<path d="M12 5v14"/>'
+        '<path d="m19 12-7 7-7-7"/>'
+    ),
     "sliders": (
         '<line x1="21" x2="14" y1="4" y2="4"/>'
         '<line x1="10" x2="3" y1="4" y2="4"/>'
@@ -108,6 +134,11 @@ _ICON_PATHS: dict[str, str] = {
         '<polyline points="7 10 12 15 17 10"/>'
         '<line x1="12" x2="12" y1="15" y2="3"/>'
     ),
+    "upload": (
+        '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>'
+        '<polyline points="17 8 12 3 7 8"/>'
+        '<line x1="12" x2="12" y1="3" y2="15"/>'
+    ),
     "folder": (
         '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>'
     ),
@@ -116,11 +147,66 @@ _ICON_PATHS: dict[str, str] = {
         '<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>'
         '<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'
     ),
+    "eraser": (
+        '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/>'
+        '<path d="M22 21H7"/>'
+        '<path d="m5 11 9 9"/>'
+    ),
     "table": (
         '<path d="M12 3v18"/>'
         '<rect width="18" height="18" x="3" y="3" rx="2"/>'
         '<path d="M3 9h18"/>'
         '<path d="M3 15h18"/>'
+    ),
+    "columns": (
+        '<rect width="18" height="18" x="3" y="3" rx="2"/>'
+        '<path d="M9 3v18"/>'
+        '<path d="M15 3v18"/>'
+    ),
+    "code": (
+        '<polyline points="16 18 22 12 16 6"/>'
+        '<polyline points="8 6 2 12 8 18"/>'
+    ),
+    "search": (
+        '<circle cx="11" cy="11" r="7"/>'
+        '<path d="m21 21-4.35-4.35"/>'
+    ),
+    "history": (
+        '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>'
+        '<path d="M3 3v5h5"/>'
+        '<path d="M12 7v5l4 2"/>'
+    ),
+    "bookmark": (
+        '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>'
+    ),
+    "bookmark-plus": (
+        '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>'
+        '<line x1="12" x2="12" y1="7" y2="13"/>'
+        '<line x1="9" x2="15" y1="10" y2="10"/>'
+    ),
+    "plug": (
+        '<path d="M12 22v-5"/>'
+        '<path d="M9 8V2"/>'
+        '<path d="M15 8V2"/>'
+        '<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>'
+    ),
+    "eye": (
+        '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>'
+        '<circle cx="12" cy="12" r="3"/>'
+    ),
+    "eye-off": (
+        '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>'
+        '<path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>'
+        '<path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>'
+        '<line x1="2" x2="22" y1="2" y2="22"/>'
+    ),
+    "shield": (
+        '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'
+    ),
+    "key": (
+        '<circle cx="7.5" cy="15.5" r="5.5"/>'
+        '<path d="m21 2-9.6 9.6"/>'
+        '<path d="m15.5 7.5 3 3L22 7l-3-3"/>'
     ),
     "activity": (
         '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>'
@@ -131,10 +217,14 @@ _ICON_PATHS: dict[str, str] = {
         '<path d="m7 22-4-4 4-4"/>'
         '<path d="M21 13v1a4 4 0 0 1-4 4H3"/>'
     ),
+    "panel-right": (
+        '<rect width="18" height="18" x="3" y="3" rx="2"/>'
+        '<path d="M15 3v18"/>'
+    ),
 }
 
 
-def build_svg_markup(name: str, color: str = "#a1a1aa", stroke_width: float = 1.85) -> str:
+def build_svg_markup(name: str, color: str = "#a6adbe", stroke_width: float = 1.85) -> str:
     body = _ICON_PATHS.get(name, _ICON_PATHS["layers"]).replace("currentColor", color)
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
@@ -143,8 +233,8 @@ def build_svg_markup(name: str, color: str = "#a1a1aa", stroke_width: float = 1.
     )
 
 
-@lru_cache(maxsize=256)
-def svg_pixmap(name: str, color: str = "#a1a1aa", size: int = 16, stroke_width: float = 1.85) -> QPixmap:
+@lru_cache(maxsize=512)
+def svg_pixmap(name: str, color: str = "#a6adbe", size: int = 16, stroke_width: float = 1.85) -> QPixmap:
     svg_bytes = QByteArray(build_svg_markup(name, color=color, stroke_width=stroke_width).encode("utf-8"))
     renderer = QSvgRenderer(svg_bytes)
     scale = 2
@@ -159,8 +249,8 @@ def svg_pixmap(name: str, color: str = "#a1a1aa", size: int = 16, stroke_width: 
     return pm
 
 
-@lru_cache(maxsize=256)
-def svg_icon(name: str, color: str = "#a1a1aa", size: int = 16, stroke_width: float = 1.85) -> QIcon:
+@lru_cache(maxsize=512)
+def svg_icon(name: str, color: str = "#a6adbe", size: int = 16, stroke_width: float = 1.85) -> QIcon:
     return QIcon(svg_pixmap(name, color=color, size=size, stroke_width=stroke_width))
 
 
@@ -168,9 +258,9 @@ def ensure_qss_svg_assets() -> dict[str, str]:
     """Write small static SVG assets used by Qt QSS (combo chevron & checkbox tick)."""
     _UI_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     specs = {
-        "chevron_down": ("chevron-down", "#8b8b96", 2.0),
-        "chevron_up": ("chevron-up", "#8b8b96", 2.0),
-        "check_dark": ("check", "#111113", 2.8),
+        "chevron_down": ("chevron-down", "#949caf", 2.0),
+        "chevron_up": ("chevron-up", "#949caf", 2.0),
+        "check_dark": ("check", "#ffffff", 2.8),
     }
     paths: dict[str, str] = {}
     for key, (icon_name, color, stroke) in specs.items():

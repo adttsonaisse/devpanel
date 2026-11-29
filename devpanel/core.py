@@ -6,17 +6,16 @@ import json
 import os
 import re
 import shlex
-import shutil
 from pathlib import Path
 from typing import Any
 
 from devpanel import (
-    LEGACY_WP_CONFIG,
     LEGACY_WP_DIR,
     SERVICES_FILE,
     USER_CONFIG_FILE,
     ensure_runtime_dirs,
 )
+from devpanel import db_manager as _db
 from devpanel.drivers import ALLOWED_ACTIONS, process_driver, run_cmd, systemd_driver
 from devpanel.models import (
     ActionResult,
@@ -29,9 +28,6 @@ from devpanel.models import (
 _SERVICE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,31}$")
 _VALID_CATEGORIES = ("apps", "database", "web", "custom")
 _VALID_DRIVERS = ("systemd", "process")
-_TSV_ESCAPE_RE = re.compile(r"\\([tn0\\])")
-_TSV_UNESCAPE_MAP = {"t": "\t", "n": "\n", "0": "\x00", "\\": "\\"}
-_MAX_SQL_ROWS = 300
 
 
 # ---------------------------------------------------------------------------
@@ -606,181 +602,44 @@ def read_log(source_id: str, lines: int = 150) -> LogResult:
 
 
 # ---------------------------------------------------------------------------
-# Universal MariaDB Helper (no wp-config.php dependency)
+# Universal MariaDB Helper & Database Studio Facade (delegates to db_manager)
 # ---------------------------------------------------------------------------
 
-def get_db_credentials() -> dict[str, Any]:
-    """Load MariaDB credentials from DevPanel user config, falling back to legacy config.json."""
-    user_cfg = _load_user_config()
-    db_cfg = user_cfg.get("db") if isinstance(user_cfg.get("db"), dict) else {}
-    if db_cfg.get("user"):
-        return {
-            "host": str(db_cfg.get("host") or "localhost"),
-            "port": int(db_cfg.get("port") or 3306),
-            "user": str(db_cfg.get("user") or "root"),
-            "password": str(db_cfg.get("password") or ""),
-            "source": "devpanel",
-        }
+SYSTEM_DATABASES = _db.SYSTEM_DATABASES
 
-    # Read-only fallback to legacy wp-local/config.json default_db
-    if LEGACY_WP_CONFIG.exists():
-        try:
-            legacy = json.loads(LEGACY_WP_CONFIG.read_text(encoding="utf-8"))
-            default_db = legacy.get("default_db") if isinstance(legacy, dict) else None
-            if isinstance(default_db, dict) and default_db.get("user"):
-                return {
-                    "host": str(default_db.get("host") or "localhost"),
-                    "port": int(default_db.get("port") or 3306),
-                    "user": str(default_db.get("user") or "root"),
-                    "password": str(default_db.get("password") or ""),
-                    "source": "legacy",
-                }
-        except (OSError, json.JSONDecodeError, ValueError):
-            pass
+# Credentials & connection info
+get_db_credentials = _db.get_db_credentials
+save_db_credentials = _db.save_db_credentials
+test_db_connection = _db.test_db_connection
+get_db_overview = _db.get_db_overview
 
-    return {
-        "host": "localhost",
-        "port": 3306,
-        "user": "root",
-        "password": "",
-        "source": "default",
-    }
+# Database management
+list_databases = _db.list_databases
+list_databases_info = _db.list_databases_info
+create_database = _db.create_database
+drop_database = _db.drop_database
 
+# Table explorer & schema inspector
+list_db_tables = _db.list_db_tables
+list_tables_info = _db.list_tables_info
+describe_table = _db.describe_table
+get_table_indexes = _db.get_table_indexes
+get_table_ddl = _db.get_table_ddl
+preview_table_rows = _db.preview_table_rows
+truncate_table = _db.truncate_table
+drop_table = _db.drop_table
 
-def save_db_credentials(
-    host: str,
-    user: str,
-    password: str,
-    port: int = 3306,
-) -> ActionResult:
-    """Save universal MariaDB connection settings in ~/.config/devpanel/config.json."""
-    host_clean = host.strip() or "localhost"
-    user_clean = user.strip()
-    if not user_clean:
-        return ActionResult(ok=False, error="Username database wajib diisi.")
-    try:
-        port_int = int(port)
-        if not (1 <= port_int <= 65535):
-            raise ValueError
-    except (TypeError, ValueError):
-        return ActionResult(ok=False, error="Port database tidak valid.")
+# Import & export
+export_database_sql = _db.export_database_sql
+import_sql_file = _db.import_sql_file
+export_rows_csv = _db.export_rows_csv
+export_table_csv = _db.export_table_csv
 
-    user_cfg = _load_user_config()
-    user_cfg["db"] = {
-        "host": host_clean,
-        "port": port_int,
-        "user": user_clean,
-        "password": password,
-    }
-    _save_user_config(user_cfg)
-    return ActionResult(ok=True, message=f"Kredensial MariaDB disimpan ({user_clean}@{host_clean}:{port_int}).")
-
-
-def _find_mariadb_cli() -> str | None:
-    return shutil.which("mariadb") or shutil.which("mysql")
-
-
-def _unescape_tsv_cell(cell: str) -> str | None:
-    if cell == "NULL":
-        return None
-    return _TSV_ESCAPE_RE.sub(lambda m: _TSV_UNESCAPE_MAP[m.group(1)], cell)
-
-
-def _exec_mariadb(sql: str, db_name: str = "") -> ActionResult:
-    mariadb_st = get_service_status("mariadb")
-    if mariadb_st.installed and not mariadb_st.active:
-        return ActionResult(
-            ok=False,
-            error="MariaDB sedang tidak aktif. Nyalakan MariaDB terlebih dahulu di halaman Services.",
-        )
-
-    cli = _find_mariadb_cli()
-    if not cli:
-        return ActionResult(ok=False, error="Client CLI 'mariadb' / 'mysql' tidak ditemukan di sistem.")
-
-    creds = get_db_credentials()
-    cmd = [
-        cli,
-        "--batch",
-        "--default-character-set=utf8mb4",
-        f"--host={creds['host']}",
-        f"--port={creds['port']}",
-        f"--user={creds['user']}",
-    ]
-    if db_name:
-        cmd.append(db_name)
-
-    env = os.environ.copy()
-    if creds.get("password"):
-        env["MYSQL_PWD"] = str(creds["password"])
-    else:
-        env.pop("MYSQL_PWD", None)
-
-    rc, out, err = run_cmd(cmd, timeout=15, input_text=sql, env=env)
-    if rc != 0:
-        clean_err = err or out or "Gagal mengeksekusi query MariaDB."
-        return ActionResult(ok=False, error=clean_err)
-
-    if not out:
-        return ActionResult(
-            ok=True,
-            message="Query berhasil dieksekusi.",
-            data={"columns": [], "rows": [], "row_count": 0, "truncated": False},
-        )
-
-    lines = out.splitlines()
-    columns = [_unescape_tsv_cell(col) or "" for col in lines[0].split("\t")]
-    data_lines = lines[1:]
-    total_rows = len(data_lines)
-    truncated = total_rows > _MAX_SQL_ROWS
-    rows = [
-        [_unescape_tsv_cell(cell) for cell in line.split("\t")]
-        for line in data_lines[:_MAX_SQL_ROWS]
-    ]
-    return ActionResult(
-        ok=True,
-        message=f"{total_rows} baris dikembalikan." + (f" (ditampilkan {_MAX_SQL_ROWS} teratas)" if truncated else ""),
-        data={
-            "columns": columns,
-            "rows": rows,
-            "row_count": total_rows,
-            "truncated": truncated,
-        },
-    )
-
-
-def list_databases() -> ActionResult:
-    """List all accessible databases on local MariaDB."""
-    res = _exec_mariadb("SHOW DATABASES;")
-    if not res.ok:
-        return res
-    dbs = [row[0] for row in res.data.get("rows", []) if row and row[0]]
-    return ActionResult(
-        ok=True,
-        message=f"Ditemukan {len(dbs)} database.",
-        data={"databases": dbs},
-    )
-
-
-def list_db_tables(db_name: str) -> ActionResult:
-    """List all tables inside a given MariaDB database."""
-    clean_db = db_name.strip()
-    if not clean_db:
-        return ActionResult(ok=False, error="Nama database wajib dipilih.")
-    res = _exec_mariadb("SHOW TABLES;", db_name=clean_db)
-    if not res.ok:
-        return res
-    tables = [row[0] for row in res.data.get("rows", []) if row and row[0]]
-    return ActionResult(
-        ok=True,
-        message=f"Ditemukan {len(tables)} tabel di '{clean_db}'.",
-        data={"database": clean_db, "tables": tables},
-    )
-
-
-def run_sql_query(db_name: str, sql: str) -> ActionResult:
-    """Run an arbitrary SQL query on the selected MariaDB database (or server-wide if db_name is empty)."""
-    query = sql.strip()
-    if not query:
-        return ActionResult(ok=False, error="Query SQL tidak boleh kosong.")
-    return _exec_mariadb(query, db_name=db_name.strip())
+# SQL runner, query history & saved snippets
+run_sql_query = _db.run_sql_query
+list_query_history = _db.list_query_history
+add_query_history = _db.add_query_history
+clear_query_history = _db.clear_query_history
+list_saved_queries = _db.list_saved_queries
+save_query_snippet = _db.save_query_snippet
+delete_saved_query = _db.delete_saved_query
